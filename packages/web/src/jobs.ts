@@ -20,6 +20,25 @@ export type JobName = keyof typeof JOBS;
 
 export { isRenderMode, renderSteps, voicePreviewSteps, voiceSteps, type RenderMode } from '@pokevidgen/core';
 
+/**
+ * Turns a stream's chunks into whole lines. A chunk can end in the middle of a line, so the tail is held
+ * until the next chunk (or `flush`) instead of being logged as a line of its own.
+ */
+export const lineSplitter = (onLine: (line: string) => void) => {
+  let rest = '';
+  return {
+    push: (chunk: Buffer | string): void => {
+      const parts = (rest + chunk.toString()).split(/\r?\n/);
+      rest = parts.pop() ?? '';
+      for (const line of parts) if (line.trim()) onLine(line);
+    },
+    flush: (): void => {
+      if (rest.trim()) onLine(rest);
+      rest = '';
+    },
+  };
+};
+
 export const isJobName = (s: string): s is JobName => s in JOBS;
 
 /** `onFinish` runs when a job ends, so callers can drop caches built from data the job just changed. */
@@ -37,13 +56,29 @@ export const createJobs = (onFinish: () => void = () => {}) => {
       if (!step) { job.status = 'done'; onFinish(); return; }
       job.log.push(`$ pnpm ${step.join(' ')}`);
       const child = spawn('pnpm', [...step], { cwd: repoDir() });
-      const push = (chunk: Buffer) => job.log.push(...chunk.toString().split('\n').filter(Boolean));
-      child.stdout.on('data', push);
-      child.stderr.on('data', push);
-      child.on('error', (err) => { job.log.push(`error: ${err.message}`); job.status = 'failed'; onFinish(); });
+      const out = lineSplitter((line) => job.log.push(line));
+      const err = lineSplitter((line) => job.log.push(line));
+      child.stdout.on('data', out.push);
+      child.stderr.on('data', err.push);
+      // A failed spawn emits 'error' and then 'close'; only the first one ends the step.
+      let ended = false;
+      const fail = (message: string) => {
+        if (ended) return;
+        ended = true;
+        out.flush();
+        err.flush();
+        job.log.push(message);
+        job.status = 'failed';
+        onFinish();
+      };
+      child.on('error', (e) => fail(`error: ${e.message}`));
       child.on('close', (code) => {
-        if (code === 0) run(rest);
-        else { job.log.push(`exited with code ${code}`); job.status = 'failed'; onFinish(); }
+        if (ended) return;
+        if (code !== 0) return fail(`exited with code ${code}`);
+        ended = true;
+        out.flush();
+        err.flush();
+        run(rest);
       });
     };
     run(steps);

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import {
   PlannerError, RunSchema, getGame, lintRun, loadDictionary, loadEnv, loadPlannerData, loadPronunciationWords, makeSteps, prepareMake, repoDir,
@@ -34,6 +34,12 @@ if (values.help) {
 }
 const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
+// Same limits as the dashboard's voice form, checked before any work so a typo in .env doesn't fail halfway
+// through the voice step. An empty value means "use the default", as it does for the voice engine itself.
+const speedRaw = process.env['KOKORO_SPEED'] || '1.1';
+const speed = Number(speedRaw);
+if (!Number.isFinite(speed) || speed < 0.5 || speed > 2) fail(`KOKORO_SPEED must be a number between 0.5 and 2 (got "${speedRaw}")`);
+
 const exec = (args: string[]): Promise<void> =>
   new Promise((resolve, reject) => {
     console.log(`\n$ pnpm ${args.join(' ')}`);
@@ -63,7 +69,7 @@ try {
     });
     if (seed === undefined) console.log(`seed: ${made.seed} (pass --seed ${made.seed} to reproduce this team)`);
     await writeCache(repoDir('teams', `${made.team.id}.json`), made.team);
-    await writeFile(repoDir('runs', `${made.run.id}.json`), JSON.stringify(made.run, null, 2) + '\n');
+    await writeCache(repoDir('runs', `${made.run.id}.json`), made.run);
     console.log(`team: ${made.team.members.map((m) => m.set.species).join(', ')}\nwrote teams/${made.team.id}.json and runs/${made.run.id}.json`);
     run = made.run;
   }
@@ -76,7 +82,7 @@ try {
   const state = await voiceReady();
   if (!state.ready) fail(`Voice is not set up (missing: ${state.missing.join(', ')}). Run \`pnpm voice setup\`.`);
 
-  const voice = { engine: 'kokoro', voice: process.env['KOKORO_VOICE'] ?? 'af_heart', speed: Number(process.env['KOKORO_SPEED'] ?? 1.1), respell: true };
+  const voice = { engine: 'kokoro', voice: process.env['KOKORO_VOICE'] || 'af_heart', speed, respell: true };
   for (const step of makeSteps(run.id, voice, values.preview ? 'preview' : 'full')) await exec(step);
   console.log(`\nDone: out/${run.id}${values.preview ? '-preview' : ''}.mp4`);
 } catch (err) {

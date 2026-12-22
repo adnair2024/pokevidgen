@@ -13,6 +13,7 @@ import {
   isEngineName, makeSteps, type Run, type Team,
 } from '@pokevidgen/core';
 import type { Deps } from './deps.js';
+import { localOnly } from './guard.js';
 import { isJobName, isRenderMode, renderSteps, voicePreviewSteps, voiceSteps } from './jobs.js';
 import { PublishPage, PublishPanel } from './views/publish.js';
 import { defaultSettings, type VoiceSettings } from './voice-service.js';
@@ -55,9 +56,13 @@ const BuildBody = z.object({
 
 const list = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 
-export const createApp = (deps: Deps): Hono => {
+/** `allowedHosts`: Host header names the server answers to (set when it binds to loopback). */
+export const createApp = (deps: Deps, opts: { allowedHosts?: readonly string[] } = {}): Hono => {
   const app = new Hono();
   const games = gameIds();
+
+  // Refuse cross-site form posts and DNS-rebinding requests before any route runs.
+  app.use('*', localOnly(opts));
 
   // --- static assets
   app.get('/static/style.css', async (c) => {
@@ -516,7 +521,8 @@ export const createApp = (deps: Deps): Hono => {
   app.post('/pronunciations/remove', async (c) => {
     const word = String((await c.req.parseBody())['word'] ?? '').trim().toLowerCase();
     const file = await deps.voice.pronunciations();
-    if (!(word in file.words)) return c.notFound();
+    // `in` would also find inherited names such as "constructor"; only the file's own words can be removed.
+    if (!WORD.test(word) || !Object.hasOwn(file.words, word)) return c.notFound();
     const words = Object.fromEntries(Object.entries(file.words).filter(([w]) => w !== word));
     await deps.voice.savePronunciations({ ...file, words });
     return c.body(null);
