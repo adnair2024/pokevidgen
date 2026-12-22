@@ -521,7 +521,8 @@ export const createApp = (deps: Deps, opts: { allowedHosts?: readonly string[] }
   app.post('/pronunciations/remove', async (c) => {
     const word = String((await c.req.parseBody())['word'] ?? '').trim().toLowerCase();
     const file = await deps.voice.pronunciations();
-    if (!(word in file.words)) return c.notFound();
+    // `in` would also find inherited names such as "constructor"; only the file's own words can be removed.
+    if (!WORD.test(word) || !Object.hasOwn(file.words, word)) return c.notFound();
     const words = Object.fromEntries(Object.entries(file.words).filter(([w]) => w !== word));
     await deps.voice.savePronunciations({ ...file, words });
     return c.body(null);

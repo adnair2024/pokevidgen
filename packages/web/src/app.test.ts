@@ -143,6 +143,14 @@ describe('pages that need no data', () => {
     expect(res.status).toBe(403);
   });
 
+  it('only removes pronunciations that are in the file', async () => {
+    const before = { ...voiceState.words };
+    for (const word of ['constructor', 'toString', 'nope']) {
+      expect((await app.request('/pronunciations/remove', form({ word }))).status, word).toBe(404);
+    }
+    expect(voiceState.words).toEqual(before);
+  });
+
   it('validates the build form before doing any work', async () => {
     const html = async (body: Record<string, string>) =>
       (await app.request('/build', { ...form(body), headers: { ...form(body).headers, 'HX-Request': 'true' } })).text();
