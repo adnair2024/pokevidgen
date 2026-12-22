@@ -19,10 +19,19 @@ if (only && !TARGETS.includes(only)) {
 }
 const run = (t: Target) => !only || only === t;
 
+// A format becomes part of a cache file name and a URL, so only Smogon-style ids are accepted (gen1ou, gen9vgc2024regg).
+const FORMAT = /^gen[1-9][a-z0-9]+$/;
+const formats = values.format ?? ['gen1ou'];
+const badFormat = formats.find((f) => !FORMAT.test(f));
+if (badFormat !== undefined) {
+  console.error(`--format "${badFormat}" is not a format id; use lowercase ids such as gen1ou or gen9ou`);
+  process.exit(1);
+}
+
 if (run('encounters')) console.log(`encounters: fetched ${await syncEncounters()} new file(s)`);
 if (run('species')) console.log(`species + sprites: fetched ${await syncSpecies()} new file(s)`);
 if (run('sets')) {
-  for (const format of values.format ?? ['gen1ou']) {
+  for (const format of formats) {
     console.log(`sets ${format}: ${(await syncSets(format)) ? 'fetched' : 'cached'}`);
   }
 }
