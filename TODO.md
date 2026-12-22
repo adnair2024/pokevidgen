@@ -9,7 +9,8 @@ Ordered so each milestone produces something runnable. See `CLAUDE.md` for the f
 - [x] ESLint flat config (`eslint.config.js`) so `pnpm lint` runs
 - [x] vitest config + one smoke test so `pnpm test` runs
 - [x] Allow esbuild build script (`pnpm.onlyBuiltDependencies`)
-- [ ] Commit baseline (incl. `.pawl/`)
+- [x] Commit baseline (incl. `.pawl/`)
+- [x] CI (`.github/workflows/ci.yml`): typecheck, lint and tests on every push and pull request; tests that need synced data skip there
 
 ## M1: Data layer
 - [x] `core/data`: gen-aware loaders (`forGen`), `toID`, cache read/write helpers
@@ -68,6 +69,7 @@ Ordered so each milestone produces something runnable. See `CLAUDE.md` for the f
 - [x] `packages/web`: Hono + JSX server rendering + htmx, no build step. `pnpm web` (or `pnpm web:dev` to reload on change), http://127.0.0.1:3000, loopback only
 - [x] Dashboard, build form (game, seed, must, ban, no trades, no legendaries, nuzlocke), team list, team page (team, types, bosses, write-up tabs), bosses reference, data page with whitelisted sync/import jobs and live logs
 - [x] Tests with a temp teams dir: flows, validation, path traversal, HTML escaping of team files
+- [x] Cross-site form posts and DNS-rebinding requests are refused (`guard.ts`); the Host check is on when bound to loopback
 - [ ] Visual check in a real browser (no browser was available when this was built)
 - [ ] Edit a team from the page (swap a member, change a move) with the same legality checks as the planner
 - [ ] Compare two seeds side by side
@@ -147,7 +149,6 @@ Ordered so each milestone produces something runnable. See `CLAUDE.md` for the f
 - [ ] **Never run against the real TikTok API**: needs a developer app and keys. Unverified details: the hex-encoded PKCE challenge (per TikTok's docs, not RFC 7636's base64url), whether `http://127.0.0.1` redirects are accepted for your app type, and what an unaudited app is allowed to upload
 - [ ] Direct post (public posting, `video.publish`) is not built; it needs TikTok's audit, a creator-info query and a privacy choice UI
 - [ ] Captions / hashtags for the draft are not sent (add them in the TikTok app)
-- [ ] YouTube Shorts via the YouTube Data API as a second target
 - [ ] YouTube Shorts via the YouTube Data API as a second target
 
 ## Needs a decision

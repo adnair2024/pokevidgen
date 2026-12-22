@@ -12,6 +12,9 @@ pnpm install
 pnpm web                 # dashboard at http://127.0.0.1:3000 (loopback only)
 ```
 
+The dashboard can start commands, so it only listens on loopback and refuses form posts from other sites. To reach it from
+another machine on purpose, set `HOST=0.0.0.0` (the loopback-only Host check is then off; cross-site posts are still refused).
+
 Open **Data** in the dashboard and run "Sync all data" once (PokeAPI and Smogon; about 2 minutes). Then **Build a team**, and
 use the **Video** tab to generate a script, edit it, add a voice, and render. Or press **Make video** on the build form to do it all in one
 click (team, script, narration, full render; about 15 minutes in the background). The voice needs a one-time setup (a Python
@@ -29,7 +32,7 @@ pnpm make --game red --review              # stop after the script; edit runs/<i
 pnpm voice generate runs/red-s1.json       # narration with Kokoro + Whisper timings (cached per line)
 pnpm video render runs/red-s1.json --scale 0.5 --manifest packages/video/public/voice/red-s1/manifest.json
 pnpm typecheck && pnpm test
-node node_modules/eslint/bin/eslint.js .    # lint
+pnpm lint                                   # eslint (CI runs typecheck, lint and test on every push)
 ```
 
 Rendering needs a Chromium-based browser. Remotion's bundled Chrome crashes on some systems; the renderer uses
